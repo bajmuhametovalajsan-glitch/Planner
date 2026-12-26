@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Мой 2027">
+<title>Мой планер 2027</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:calc(14px + env(safe-area-inset-top)) 12px 100px;font-family:-apple-system,sans-serif;color:#fff;background:#a2167a linear-gradient(135deg,#c2187a,#a855f7) fixed;min-height:100vh}
+h1{margin:0 0 4px;font-size:26px}h3{margin:0 0 12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;background:#7e1670;padding:12px 8px calc(12px + env(safe-area-inset-bottom))}
+button{border:0;border-radius:22px;padding:8px 14px;min-height:44px;background:#ffffff33;color:#fff;font-size:16px}
+button.on{background:#fff;color:#a2167a}
+.card{background:#ffffff22;border:1px solid #ffffff44;border-radius:22px;padding:18px;margin-top:14px}
+label{display:flex;gap:10px;align-items:center;min-height:38px}
+label input{width:24px;height:24px;flex:none;accent-color:#ff4fb0}
+input[type=text],input[type=number],input[type=time]{background:#ffffff33;border:0;border-radius:10px;color:#fff;padding:8px;min-height:42px;font-size:16px;max-width:100%}
+input::placeholder{color:#ffffffaa}
+.big{font-size:40px;font-weight:700;margin:6px 0}
+progress{width:100%;accent-color:#fff}
+@media(min-width:700px){
+ body{padding-left:24px;padding-right:24px}
+ h1{font-size:34px}
+ #app{columns:2;column-gap:16px;margin-top:16px}
+ .card{break-inside:avoid;margin:0 0 16px}
+}
+@media(min-width:1000px){
+ #app{columns:3}
+}
+</style>
+</head>
+<body>
+<h1 id="hello"></h1><div id="date"></div>
+<div id="app"></div>
+<nav id="nav"></nav>
+<script>
+let S={};
+try{S=JSON.parse(localStorage.getItem('planner2027'))||{}}catch(e){}
+S.days=S.days||{};S.val=S.val||{};S.tasks=S.tasks||{};
+const save=()=>localStorage.setItem('planner2027',JSON.stringify(S));
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let today,D,tab='Сегодня';
+function load(){today=iso(new Date());D=S.days[today]=S.days[today]||{c:{},water:0}}
+const esc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const card=(t,h)=>`<div class="card"><h3>${t}</h3>${h}</div>`;
+const checks=(g,list)=>list.map((x,i)=>`<label><input type="checkbox" ${D.c[g+i]?'checked':''} onchange="tick('${g+i}',this.checked)">${x}</label>`).join('');
+const field=(k,type,ph,day)=>`<input type="${type}" placeholder="${ph}" value="${esc((day?D[k]:S.val[k])||'')}" onchange="setv('${k}',this.value,${!!day})">`;
+function tick(k,v){D.c[k]=v;save();render()}
+function setv(k,v,day){(day?D:S.val)[k]=v;save();render()}
+function water(n){D.water=Math.max(0,D.water+n);save();render()}
+function mood(m){D.mood=m;save();render()}
+function addTask(){const i=document.getElementById('nt');if(!i.value.trim())return;(S.tasks[today]=S.tasks[today]||[]).push({t:i.value,d:false});save();render()}
+function task(i,v){S.tasks[today][i].d=v;save();render()}
+function del(i){S.tasks[today].splice(i,1);save();render()}
+function streak(){
+ let d=new Date(),n=0;
+ const act=x=>S.days[x]&&Object.values(S.days[x].c).some(Boolean);
+ if(!act(iso(d)))d.setDate(d.getDate()-1);
+ while(act(iso(d))){n++;d.setDate(d.getDate()-1)}
+ return n;
+}
+function sleep(){
+ if(!D.bed||!D.up)return '—';
+ const m=t=>+t.slice(0,2)*60+ +t.slice(3);
+ const x=(m(D.up)-m(D.bed)+1440)%1440;
+ return Math.floor(x/60)+' ч '+x%60+' мин';
+}
+function goal(name,k,unit){
+ const now=+S.val[k]||0,max=+S.val[k+'Max']||0;
+ return card(name,`Сейчас ${field(k,'number','0')}<br><br>Цель ${field(k+'Max','number','цифра')} ${unit}<br><br><progress max="${max||1}" value="${max?now:0}"></progress> ${max?Math.round(now/max*100):0}%`);
+}
+const views={
+'Сегодня':()=>card('📝 Твой день',(S.tasks[today]||[]).map((x,i)=>`<label><input type="checkbox" ${x.d?'checked':''} onchange="task(${i},this.checked)"><span style="flex:1">${esc(x.t)}</span><button onclick="del(${i})">×</button></label>`).join('')+`<input type="text" id="nt" placeholder="Новая задача"> <button onclick="addTask()">+</button>`)
+ +card('🔥 Серия',`<div class="big">${streak()}</div>дней подряд`)
+ +card('💧 Вода',`<div class="big">${D.water} из 6</div><button onclick="water(1)">+ стакан</button> <button onclick="water(-1)">отменить</button>`)
+ +card('🌙 Сон',`Легла ${field('bed','time','',1)} Встала ${field('up','time','',1)}<div class="big">${sleep()}</div>`)
+ +card('⛅ Как ты себя чувствуешь?',['🌧','☁️','⛅','☀️'].map(m=>`<button class="${D.mood===m?'on':''}" onclick="mood('${m}')">${m}</button>`).join(' '))
+ +card('🧠 Мышление и учёба',checks('m',['Чтение 10 страниц','Дневник 5 минут','Учёба: вуз №1','Учёба: вуз №2','Английский CEFR 30 минут']))
+ +card('🎬 Контент и блог',checks('k',['Записать идею','Снять 1 видео','Ответить на комментарии','Сторис о дне']))
+ +card('✨ Я и тело',checks('b',['Уход утром','Уход вечером','Уход за волосами','Тренировка или прогулка'])),
+'Цели':()=>goal('💰 Доход в месяц','inc','₽')+goal('📱 Подписчики','sub','чел.')+goal('🏠 Своя однушка: накопления','flat','₽')+goal('🏃‍♀️ Тренировки за месяц','gym','раз')
+ +card('🇬🇧 Сертификат CEFR',`Уровень ${field('cefr','text','B2?')}<br><br>Экзамен ${field('exam','text','дата')}`)
+ +card('⚡ Электро (добить)',field('electro','text','следующая запись')),
+'Неделя':()=>{
+ const s=new Date();s.setDate(s.getDate()-(s.getDay()+6)%7);
+ return ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((n,i)=>{
+  const d=new Date(s);d.setDate(s.getDate()+i);const k=iso(d),x=S.days[k];
+  return card(`${n}, ${d.getDate()}.${d.getMonth()+1}`,`Отметок: ${x?Object.values(x.c).filter(Boolean).length:0}<br><br>${field('plan'+k,'text','Главное на день')}`)
+ }).join('')
+}};
+function go(t){tab=t;render();scrollTo(0,0)}
+function render(){
+ load();
+ const h=new Date().getHours();
+ hello.textContent=(h<5?'Доброй ночи':h<12?'Доброе утро':h<18?'Добрый день':'Добрый вечер')+' 💗';
+ date.textContent=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ nav.innerHTML=Object.keys(views).map(t=>`<button class="${t===tab?'on':''}" onclick="go('${t}')">${t}</button>`).join('');
+ app.innerHTML=views[tab]();
+}
+render();
+</script>
+</body>
+</html>
